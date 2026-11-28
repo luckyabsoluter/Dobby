@@ -67,7 +67,7 @@ const int kMmapFdOffset = 0;
 
 static int CreateCodeCaveBackingFd(size_t size) {
 #ifdef __NR_memfd_create
-  long fd = syscall(__NR_memfd_create, "jit-cache", MFD_CLOEXEC);
+  long fd = syscall(__NR_memfd_create, "dobby-code", MFD_CLOEXEC);
   if (fd < 0)
     return -1;
   if (ftruncate((int)fd, (off_t)size) != 0) {
