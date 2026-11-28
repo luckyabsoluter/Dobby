@@ -15,6 +15,8 @@ void InstructionInstrumentRouting::BuildRouting() {
 #endif
 #endif
   auto closure_trampoline = ClosureTrampoline::CreateClosureTrampoline(entry_, handler);
+  if (!closure_trampoline)
+    return;
   this->SetTrampolineTarget((addr_t)closure_trampoline->address);
   DLOG(0, "[closure trampoline] closure trampoline: %p, data: %p", closure_trampoline->address, entry_);
 
@@ -30,6 +32,9 @@ void InstructionInstrumentRouting::BuildRouting() {
 
 void InstructionInstrumentRouting::DispatchRouting() {
   BuildRouting();
+
+  if (!GetTrampolineTarget())
+    return;
 
   // generate relocated code which size == trampoline size
   GenerateRelocatedCode();

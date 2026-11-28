@@ -24,8 +24,9 @@ MemoryAllocator *MemoryAllocator::SharedAllocator() {
 CodeMemoryArena *MemoryAllocator::allocateCodeMemoryArena(uint32_t size) {
   CHECK_EQ(size % OSMemory::PageSize(), 0);
   uint32_t arena_size = size;
-  auto arena_addr = OSMemory::Allocate(arena_size, kNoAccess);
-  OSMemory::SetPermission(arena_addr, arena_size, kReadExecute);
+  auto arena_addr = OSMemory::Allocate(arena_size, kReadExecute);
+  if (!arena_addr)
+    return nullptr;
 
   auto result = new CodeMemoryArena((addr_t)arena_addr, (size_t)arena_size);
   code_arenas.push_back(result);
@@ -44,6 +45,8 @@ CodeMemBlock *MemoryAllocator::allocateExecBlock(uint32_t size) {
     // allocate new arena
     auto arena_size = ALIGN_CEIL(size, OSMemory::PageSize());
     auto arena = allocateCodeMemoryArena(arena_size);
+    if (!arena)
+      return nullptr;
     block = arena->allocMemBlock(size);
     CHECK_NOT_NULL(block);
   }
@@ -54,10 +57,14 @@ CodeMemBlock *MemoryAllocator::allocateExecBlock(uint32_t size) {
 
 uint8_t *MemoryAllocator::allocateExecMemory(uint32_t size) {
   auto block = allocateExecBlock(size);
+  if (!block)
+    return nullptr;
   return (uint8_t *)block->addr;
 }
 uint8_t *MemoryAllocator::allocateExecMemory(uint8_t *buffer, uint32_t buffer_size) {
   auto mem = allocateExecMemory(buffer_size);
+  if (!mem)
+    return nullptr;
   auto ret = DobbyCodePatch(mem, buffer, buffer_size);
   CHECK_EQ(ret, kMemoryOperationSuccess);
   return mem;
@@ -67,8 +74,9 @@ DataMemoryArena *MemoryAllocator::allocateDataMemoryArena(uint32_t size) {
   DataMemoryArena *result = nullptr;
 
   uint32_t buffer_size = ALIGN_CEIL(size, OSMemory::PageSize());
-  void *buffer = OSMemory::Allocate(buffer_size, kNoAccess);
-  OSMemory::SetPermission(buffer, buffer_size, kReadWrite);
+  void *buffer = OSMemory::Allocate(buffer_size, kReadWrite);
+  if (!buffer)
+    return nullptr;
 
   result = new DataMemoryArena((addr_t)buffer, (size_t)buffer_size);
   data_arenas.push_back(result);
@@ -76,7 +84,7 @@ DataMemoryArena *MemoryAllocator::allocateDataMemoryArena(uint32_t size) {
 }
 
 DataMemBlock *MemoryAllocator::allocateDataBlock(uint32_t size) {
-  CodeMemBlock *block = nullptr;
+  DataMemBlock *block = nullptr;
   for (auto iter = data_arenas.begin(); iter != data_arenas.end(); iter++) {
     auto arena = static_cast<DataMemoryArena *>(*iter);
     block = arena->allocMemBlock(size);
@@ -85,7 +93,9 @@ DataMemBlock *MemoryAllocator::allocateDataBlock(uint32_t size) {
   }
   if (!block) {
     // allocate new arena
-    auto arena = allocateCodeMemoryArena(size);
+    auto arena = allocateDataMemoryArena(size);
+    if (!arena)
+      return nullptr;
     block = arena->allocMemBlock(size);
     CHECK_NOT_NULL(block);
   }
@@ -96,11 +106,15 @@ DataMemBlock *MemoryAllocator::allocateDataBlock(uint32_t size) {
 
 uint8_t *MemoryAllocator::allocateDataMemory(uint32_t size) {
   auto block = allocateDataBlock(size);
+  if (!block)
+    return nullptr;
   return (uint8_t *)block->addr;
 }
 
 uint8_t *MemoryAllocator::allocateDataMemory(uint8_t *buffer, uint32_t buffer_size) {
   auto mem = allocateDataMemory(buffer_size);
+  if (!mem)
+    return nullptr;
   memcpy(mem, buffer, buffer_size);
   return mem;
 }

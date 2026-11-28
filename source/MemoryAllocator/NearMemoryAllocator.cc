@@ -158,7 +158,8 @@ MemBlock *NearMemoryAllocator::allocateNearBlockFromUnusedRegion(uint32_t size, 
   auto unused_arena_size = unused_arena_end_page_addr - unused_arena_first_page_addr + OSMemory::PageSize();
   auto unused_arena_addr = unused_arena_first_page_addr;
 
-  if (OSMemory::Allocate(unused_arena_size, kNoAccess, (void *)unused_arena_addr) == nullptr) {
+  if (OSMemory::Allocate(unused_arena_size, executable ? kReadExecute : kReadWrite,
+                         (void *)unused_arena_addr) == nullptr) {
     ERROR_LOG("[near memory allocator] allocate fixed page failed %p", unused_arena_addr);
     return nullptr;
   }
@@ -172,7 +173,6 @@ MemBlock *NearMemoryAllocator::allocateNearBlockFromUnusedRegion(uint32_t size, 
       arena = new DataMemoryArena(arena_addr, arena_size);
       default_allocator->data_arenas.push_back(arena);
     }
-    OSMemory::SetPermission((void *)arena->addr, arena->size, executable ? kReadExecute : kReadWrite);
     return arena;
   };
 
@@ -212,6 +212,8 @@ uint8_t *NearMemoryAllocator::allocateNearExecMemory(uint32_t size, addr_t pos, 
 uint8_t *NearMemoryAllocator::allocateNearExecMemory(uint8_t *buffer, uint32_t buffer_size, addr_t pos,
                                                      size_t search_range) {
   auto mem = allocateNearExecMemory(buffer_size, pos, search_range);
+  if (!mem)
+    return nullptr;
   auto ret = DobbyCodePatch(mem, buffer, buffer_size);
   CHECK_EQ(ret, kMemoryOperationSuccess);
   return mem;
@@ -228,7 +230,9 @@ uint8_t *NearMemoryAllocator::allocateNearDataMemory(uint32_t size, addr_t pos, 
 
 uint8_t *NearMemoryAllocator::allocateNearDataMemory(uint8_t *buffer, uint32_t buffer_size, addr_t pos,
                                                      size_t search_range) {
-  auto mem = allocateNearExecMemory(buffer_size, pos, search_range);
+  auto mem = allocateNearDataMemory(buffer_size, pos, search_range);
+  if (!mem)
+    return nullptr;
   memcpy(mem, buffer, buffer_size);
   return mem;
 }

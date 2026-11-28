@@ -23,7 +23,13 @@ PUBLIC int DobbyDestroy(void *address) {
   if (entry) {
     uint8_t *buffer = entry->origin_insns;
     uint32_t buffer_size = entry->origin_insn_size;
-    DobbyCodePatch(address, buffer, buffer_size);
+    auto result = DobbyCodePatch(address, buffer, buffer_size);
+#if defined(__ANDROID__) || defined(__linux__)
+    if (result != kMemoryOperationSuccess)
+      return RT_FAILED;
+#else
+    (void)result;
+#endif
     Interceptor::SharedInstance()->remove((addr_t)address);
     return RT_SUCCESS;
   }

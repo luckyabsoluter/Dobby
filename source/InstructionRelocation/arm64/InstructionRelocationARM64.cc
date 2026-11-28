@@ -356,6 +356,8 @@ void GenRelocateCode(void *buffer, CodeMemBlock *origin, CodeMemBlock *relocated
 
   relo_relocate(&ctx, branch);
 
+  if (!ctx.relocated)
+    return;
   relocated->reset(ctx.relocated->addr, ctx.relocated->size);
 }
 

@@ -37,13 +37,29 @@ PUBLIC int DobbyHook(void *address, dobby_dummy_func_t replace_func, dobby_dummy
   auto *routing = new FunctionInlineHookRouting(entry, replace_func);
   routing->Prepare();
   routing->DispatchRouting();
+  if (!entry->relocated_addr) {
+    delete routing;
+    delete entry;
+    return RS_FAILED;
+  }
 
   // set origin func entry with as relocated instructions
   if (origin_func) {
     *origin_func = (dobby_dummy_func_t)entry->relocated_addr;
   }
 
-  routing->Commit();
+  bool committed = routing->Commit();
+#if defined(__ANDROID__) || defined(__linux__)
+  if (!committed) {
+    if (origin_func)
+      *origin_func = nullptr;
+    delete routing;
+    delete entry;
+    return RS_FAILED;
+  }
+#else
+  (void)committed;
+#endif
 
   Interceptor::SharedInstance()->add(entry);
 

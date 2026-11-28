@@ -14,5 +14,6 @@ InterceptEntry::InterceptEntry(InterceptEntryType type, addr_t address) {
 #endif
 
   this->patched_addr = address;
+  this->relocated_addr = 0;
   this->id = Interceptor::SharedInstance()->count();
 }

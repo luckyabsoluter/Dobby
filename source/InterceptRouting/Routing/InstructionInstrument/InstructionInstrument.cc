@@ -36,7 +36,21 @@ PUBLIC int DobbyInstrument(void *address, dobby_instrument_callback_t pre_handle
   auto routing = new InstructionInstrumentRouting(entry, pre_handler, nullptr);
   routing->Prepare();
   routing->DispatchRouting();
-  routing->Commit();
+  if (!entry->relocated_addr) {
+    delete routing;
+    delete entry;
+    return RS_FAILED;
+  }
+  bool committed = routing->Commit();
+#if defined(__ANDROID__) || defined(__linux__)
+  if (!committed) {
+    delete routing;
+    delete entry;
+    return RS_FAILED;
+  }
+#else
+  (void)committed;
+#endif
 
   Interceptor::SharedInstance()->add(entry);
 

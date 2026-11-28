@@ -17,6 +17,7 @@ ClosureTrampolineEntry *ClosureTrampoline::CreateClosureTrampoline(void *carry_d
   auto tramp_size = 32;
   auto tramp_mem = MemoryAllocator::SharedAllocator()->allocateExecMemory(tramp_size);
   if (tramp_mem == nullptr) {
+    delete tramp_entry;
     return nullptr;
   }
 #define _ turbo_assembler_.
