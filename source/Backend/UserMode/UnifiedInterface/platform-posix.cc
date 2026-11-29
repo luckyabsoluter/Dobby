@@ -67,7 +67,7 @@ const int kMmapFdOffset = 0;
 
 static int CreateCodeCaveBackingFd(size_t size) {
 #ifdef __NR_memfd_create
-  long fd = syscall(__NR_memfd_create, "dobby-code", MFD_CLOEXEC);
+  long fd = syscall(__NR_memfd_create, "jit-cache", MFD_CLOEXEC);
   if (fd < 0)
     return -1;
   if (ftruncate((int)fd, (off_t)size) != 0) {
@@ -170,20 +170,23 @@ void *OSMemory::Allocate(size_t size, MemoryPermission access, void *fixed_addre
   int base_flags = (fixed_address != nullptr) ? MAP_FIXED : 0;
 
 #if defined(__ANDROID__)
-  // Prefer a memfd backing so the region carries a pathname (see
-  // CreateCodeCaveBackingFd). MAP_SHARED keeps the executable pages tied to the
+  // Prefer a memfd backing for executable code caves so the region carries an
+  // ART-like pathname rather than an anonymous r-xp mapping, while keeping RW
+  // data arenas anonymous. MAP_SHARED keeps the executable pages tied to the
   // memfd rather than becoming COW anonymous copies on first write, so the
   // mapping keeps its name across the RW->RX permission flip Dobby does later.
   // Best-effort only: if the kernel/SELinux rejects an executable file-backed
   // mapping (some ROMs allow anonymous execmem but not memfd exec), fall back to
   // the original anonymous mapping so we are never worse than before.
-  int backing_fd = CreateCodeCaveBackingFd(size);
-  if (backing_fd >= 0) {
-    void *result =
-        mmap(fixed_address, size, prot, base_flags | MAP_SHARED, backing_fd, 0);
-    close(backing_fd);  // the mapping holds its own reference
-    if (result != MAP_FAILED)
-      return result;
+  if (access == MemoryPermission::kReadExecute || access == MemoryPermission::kReadWriteExecute) {
+    int backing_fd = CreateCodeCaveBackingFd(size);
+    if (backing_fd >= 0) {
+      void *result =
+          mmap(fixed_address, size, prot, base_flags | MAP_SHARED, backing_fd, 0);
+      close(backing_fd);  // the mapping holds its own reference
+      if (result != MAP_FAILED)
+        return result;
+    }
   }
 #endif
 
